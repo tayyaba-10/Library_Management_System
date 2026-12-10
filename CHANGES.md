@@ -81,27 +81,4 @@ barcode scanner also works by typing its digits into the barcode input. For retu
 title-level barcode, choose the correct active loan from the matches, then complete the return;
 barcodes identify titles in this database, not individual physical copies.
 
-## What was wrong in the uploaded files, and what I did
 
-| File | Problem | Fix |
-|---|---|---|
-| DATABASE_PROJECT.sql (schema) | Not runnable: syntax errors; `reservation` and `book_author` unfinished; no favourites tables; no `book.added_by`; `call_number` stored as an INT FK; `loan.late_fee` stored although derived | Rewritten as 01_schema.sql to match the seed, the milestone and the other files. University IDs are VARCHAR (digits only) so the procedures' text parameters work without casts |
-| SAMPLEDATA | Only 440 authors but `book_author` points to 443: three authors had been dropped (Daniel Kahneman, Yuval Noah Harari, Eliyahu M. Goldratt), which also shifted authors for hundreds of books (e.g. Thinking, Fast and Slow was credited to Goethe) | Re-inserted the three authors at IDs 51, 214, 407. All 443 now line up; no book_author row changed |
-| SAMPLEDATA | Password hashes use the `$2b$` prefix, which PostgreSQL's pgcrypto cannot verify, so no seeded account could log in | Prefix changed to `$2a$` (same hash, same password `Password@123`) |
-| DATABASE_PROJECT_FUNCTIONS.sql | Empty stub: none of the fn_* helpers existed, so every procedure would fail when called | Wrote 05_functions.sql (10 functions) |
-| PROCEDURE_A | `p_barcodetext` typo in sp_issue_book; re-issue compared now() with a DATE, so a loan due today counted as overdue after midnight | Fixed both |
-| TRIGGERS | loan_before_update did not allow DISPUTED -> NONE, so sp_resolve_dispute(..., false) always failed. It allowed DISPUTED -> POSTED, which skips confirmation | DISPUTED may now go to CONFIRMED or NONE only |
-| VIEWS | Borrower type shown as 'STUDENT'/'FACULTY' while procedures use 'Student'/'Faculty'; views named v_current_borrower and V_FAVOURITE although roles grant v_current_borrowers and v_favourites | Standardised on 'Student'/'Faculty'; renamed the two views |
-
-## Things to know
-- fn_borrower_charges(text, integer) had no definition anywhere. I made it
-  (borrower_type 'Student'|'Faculty', student_id/faculty_id) -> late_fees, damage_charges, total.
-  Change it if you meant something else; the roles file only fixes the signature.
-- fn_valid_barcode checks the EAN-13 check digit but nothing calls it. All 500 seed barcodes pass.
-  The test book in 99_tests_procedures (9990000000017) would not, so it is not enforced.
-- Test T2 and T7 pass on ANY error, not only the intended one. They prove a block happened, not why.
-- Counts differ from the handoff: 14 views (not 13), 9 triggers (not 8).
-- Security: roles have no table access, but borrower views (v_my_loans, v_favourites) return every
-  borrower's rows, and procedures trust the university_id they are given. The backend must filter
-  by and pass the logged-in user's ID.
-- Role passwords in 08_roles.sql are placeholders. Change them before the demo.
